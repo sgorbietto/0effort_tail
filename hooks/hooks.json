@@ -1,0 +1,48 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${TAIL_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/client/hooks/session-start.js\"",
+            "timeout": 600
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${TAIL_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/client/hooks/prompt.js\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${TAIL_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/client/hooks/stop.js\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${TAIL_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/client/hooks/stop.js\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

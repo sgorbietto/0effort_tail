@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "0effort-tail",
+  "description": "Work continuity for Claude Code across devices, self-hosted and encrypted.",
+  "owner": { "name": "sgorbietto", "url": "https://github.com/sgorbietto" },
+  "plugins": [
+    {
+      "name": "0effort-tail",
+      "description": "Your workspace, Claude's memory and your sessions in sync on every PC, on your own Tail Server.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

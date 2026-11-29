@@ -1,0 +1,15 @@
+services:
+  tail:
+    build: .
+    image: 0effort-tail
+    restart: unless-stopped
+    # Reachable only from this machine: put a reverse proxy or a tunnel (Cloudflare) in front of it.
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - tail-data:/data
+    # environment:
+    #   TAIL_CLIENT_IP_HEADER: cf-connecting-ip   # only behind Cloudflare: the real client address for rate limits
+
+volumes:
+  tail-data:

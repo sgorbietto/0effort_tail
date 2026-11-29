@@ -1,0 +1,37 @@
+# Tail Server as a native systemd service (Ubuntu), behind a Cloudflare tunnel.
+# Paths assume the user `tail` with the repository cloned in its home and the data in ~/data; adjust for another
+# layout. Install: sudo install -m 644 deploy/tail-server.service /etc/systemd/system/
+[Unit]
+Description=Tail Server (0effort_tail)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=tail
+Group=tail
+WorkingDirectory=/home/tail/0effort_tail
+ExecStart=/usr/bin/node server/src/main.js
+Restart=on-failure
+RestartSec=5s
+Environment=TAIL_DATA=/home/tail/data TAIL_HOST=127.0.0.1 TAIL_PORT=8090
+# Only because Cloudflare sets it: the visitor's real address for rate limits.
+Environment=TAIL_CLIENT_IP_HEADER=cf-connecting-ip
+UMask=0077
+
+# The code is read-only for the running process; only the data directory is writable.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/tail/data
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+.git
+.bin
+.superpowers
+node_modules
+server/node_modules
+test
+docs
+*.md

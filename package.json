@@ -1,0 +1,17 @@
+{
+  "name": "0effort-tail",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "description": "Work continuity for Claude Code across devices, self-hosted and encrypted. craft with 0effort",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --test-timeout=120000 --import ./test/helpers/isolate.js"
+  },
+  "bin": {
+    "0effort-tail": "scripts/install.js"
+  }
+}

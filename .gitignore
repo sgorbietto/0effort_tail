@@ -1,0 +1,6 @@
+node_modules/
+.env*
+*.log
+.bin/
+.superpowers/
+server/node_modules/

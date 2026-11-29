@@ -1,0 +1,13 @@
+{
+  "name": "0effort-tail-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "13.3.3",
+    "openid-client": "6.8.9"
+  },
+  "license": "MIT"
+}

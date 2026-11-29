@@ -1,0 +1,33 @@
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  # One job on Linux with the Node the Tail Server runs: Windows is tested locally on every change, and the free
+  # Actions minutes of a private repository ran out with four jobs per push.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci --prefix server
+      - run: node scripts/fetch-binaries.js
+      - run: npm test
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up -d --build
+      - name: wait until healthy
+        run: |
+          for i in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q tail)")" = healthy ] && break
+            sleep 2
+          done
+          docker compose ps
+      - run: curl -fsS http://127.0.0.1:8080/api/setup | grep -q '"needed":true'
+      - run: docker compose logs tail | grep -q 'First-run code:'
+      - if: always()
+        run: docker compose logs tail

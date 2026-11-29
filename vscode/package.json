@@ -1,0 +1,34 @@
+{
+  "name": "0effort-tail",
+  "displayName": "0effort Tail",
+  "description": "Work continuity for Claude Code across your PCs: your workspace, chats and memory, self-hosted and end-to-end encrypted.",
+  "version": "0.1.2",
+  "license": "MIT",
+  "publisher": "sgorbietto",
+  "icon": "icon.png",
+  "repository": { "type": "git", "url": "https://github.com/sgorbietto/0effort_tail" },
+  "engines": { "vscode": "^1.100.0" },
+  "categories": ["AI", "Other"],
+  "keywords": ["claude", "claude code", "sync", "backup", "self-hosted"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.cjs",
+  "contributes": {
+    "commands": [
+      { "command": "tail.menu", "title": "Tail: Menu" },
+      { "command": "tail.status", "title": "Tail: Status" },
+      { "command": "tail.take", "title": "Tail: Take the lock" },
+      { "command": "tail.restore", "title": "Tail: Restore a version" },
+      { "command": "tail.point", "title": "Tail: Restore point" },
+      { "command": "tail.list", "title": "Tail: Workspaces" },
+      { "command": "tail.add", "title": "Tail: Add this folder" },
+      { "command": "tail.release", "title": "Tail: Release the lock" },
+      { "command": "tail.pair", "title": "Tail: Pair this PC" },
+      { "command": "tail.update", "title": "Tail: Update" },
+      { "command": "tail.dashboard", "title": "Tail: Open the dashboard" }
+    ]
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "package": "node build.mjs && npx -y @vscode/vsce@3.6.0 package --no-dependencies"
+  }
+}

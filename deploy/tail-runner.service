@@ -1,0 +1,19 @@
+# The Tail runner as a service. Install: copy to /etc/systemd/system/, adjust User and WorkingDirectory to where the
+# repository is, then: systemctl daemon-reload && systemctl enable --now tail-runner
+# The user must be in the "docker" group (which is as good as root on this machine: give it to this runner only).
+[Unit]
+Description=0effort Tail runner (remote sessions)
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+User=tail-runner
+WorkingDirectory=/opt/0effort_tail
+ExecStart=/usr/bin/node runner/main.js run
+Restart=always
+RestartSec=10
+RestartPreventExitStatus=3
+
+[Install]
+WantedBy=multi-user.target

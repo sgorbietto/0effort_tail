@@ -1,0 +1,64 @@
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("/fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 600; font-display: swap; src: url("/fonts/jetbrains-mono-latin-600-normal.woff2") format("woff2"); }
+
+/* Tail: a ledger of versions and the PCs that hold them. Graphite neutrals, flat surfaces on hairlines, one accent
+ * (the logo's indigo) for the primary action, the selection and progress; color lives in the charts. Versions and IDs
+ * are set in mono, and the PC holding a workspace gets a small live dot. */
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 0.9375rem; --text-lg: 1.0625rem; --text-xl: 1.375rem; --text-2xl: 1.625rem; --text-3xl: 2rem;
+  --text-display-s: 1.375rem; --text-display: 1.625rem; --text-section: 1.0625rem; --text-title: 0.9375rem; --text-lead: 0.9375rem;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); --ease-in: cubic-bezier(0.4, 0, 1, 1); --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-micro: 120ms; --dur-short: 200ms; --dur-long: 320ms;
+  --container: 1200px; --gutter: 32px; --gap-columns: 24px; --section-gap-s: 40px; --section-gap: 56px; --section-gap-l: 72px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* Light: graphite on near-white. */
+  --color-paper: #F6F7F8; --color-paper-2: #EFF1F3; --color-paper-3: #E6E9EC; --color-surface: #FFFFFF;
+  --color-ink: #1A1D21; --color-ink-2: #464C55; --color-muted: #646B75;
+  --color-rule: #E1E4E8; --color-rule-strong: #CDD2D8;
+  --color-accent: #4C5FD5; --color-accent-ink: #FFFFFF; --color-accent-text: #3E50C2; --color-accent-soft: #EBEDFB; --color-focus: #4C5FD5;
+  --color-error: #B3261E; --color-success: #2F7D45; --color-warning: #8A5300;
+  --color-error-soft: #FBECEB; --color-success-soft: #EAF4EC; --color-warning-soft: #FBF1E3;
+  --shadow-raised: 0 1px 2px rgba(17, 20, 24, 0.04);
+  --shadow-small: none;
+  --shadow-inset: none;
+  --shadow-pop: 0 12px 32px rgba(17, 20, 24, 0.14), 0 2px 6px rgba(17, 20, 24, 0.06);
+
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: "JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --radius-card: 12px; --radius-control: 8px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: var(--shadow-raised);
+  --tracking-display: -0.01em;
+  /* QR codes stay dark on light in both themes: scanners read them best that way. */
+  --color-qr-dark: #111318; --color-qr-light: #FFFFFF;
+  color-scheme: light;
+}
+
+/* Dark: the same graphite at night. Chosen by the system unless the person picked a theme. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-paper: #121417; --color-paper-2: #171A1E; --color-paper-3: #1E2227; --color-surface: #181B1F;
+    --color-ink: #E7E9EC; --color-ink-2: #BBC1C9; --color-muted: #8E959F;
+    --color-rule: #272B31; --color-rule-strong: #353A42;
+    --color-accent: #7182F2; --color-accent-ink: #0D1022; --color-accent-text: #96A3F7; --color-accent-soft: #23284A; --color-focus: #96A3F7;
+    --color-error: #F28B82; --color-success: #7BD88F; --color-warning: #F2B35E;
+    --color-error-soft: #3A2221; --color-success-soft: #1E3324; --color-warning-soft: #3A2C17;
+    --shadow-raised: none;
+    --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px #272B31;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --color-paper: #121417; --color-paper-2: #171A1E; --color-paper-3: #1E2227; --color-surface: #181B1F;
+  --color-ink: #E7E9EC; --color-ink-2: #BBC1C9; --color-muted: #8E959F;
+  --color-rule: #272B31; --color-rule-strong: #353A42;
+  --color-accent: #7182F2; --color-accent-ink: #0D1022; --color-accent-text: #96A3F7; --color-accent-soft: #23284A; --color-focus: #96A3F7;
+  --color-error: #F28B82; --color-success: #7BD88F; --color-warning: #F2B35E;
+  --color-error-soft: #3A2221; --color-success-soft: #1E3324; --color-warning-soft: #3A2C17;
+  --shadow-raised: none;
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px #272B31;
+  color-scheme: dark;
+}
