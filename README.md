@@ -2,17 +2,48 @@
 
 *craft with 0effort*
 
-Work continuity for Claude Code across devices: your workspace, Claude's memory and your sessions, always in
-sync on every PC you use, encrypted on the device, with the full history kept on **your own** Tail Server.
+**Pick up your Claude Code work on any PC, exactly where you left it.** Tail keeps a workspace — the folder,
+Claude's memory and your chats — in sync across your PCs. Every turn is saved as a version, encrypted on the PC,
+and stored on **your own** Tail Server.
 
-Companion to [ponytail](https://github.com/DietrichGebert/ponytail), which keeps token use low.
+- **Seamless hand-off.** Open the folder on another PC and Claude starts from the latest version, chats included.
+- **Full history.** Every turn is a version. You can name restore points, and Claude makes one by itself before a
+  risky change.
+- **End-to-end encrypted.** The server stores your workspaces but cannot read them. Only your passphrase (or your
+  recovery code) opens the key.
+- **Self-hosted dashboard.** Workspaces, PCs, history, usage and cost, invites, roles, passkeys and two-factor.
+- **Remote sessions.** You can run Claude on a workspace from the browser (phone included), in a container on a
+  machine you choose.
+- **SSH without stored keys.** Claude can reach your servers with one-hour certificates that you approve.
 
-> **Status: in development.** The Tail Server and the Claude plugin run; the full dashboard is next. Designs in
-> [`docs/specs/`](docs/specs/).
+Tail is a companion to [ponytail](https://github.com/DietrichGebert/ponytail), which keeps token use low. The
+installer adds it too.
 
-## Run your Tail Server
+## Contents
 
-You need Docker. On a VPS or at home:
+- [Requirements](#requirements)
+- [1. Run a Tail Server](#1-run-a-tail-server)
+- [2. Link a PC](#2-link-a-pc)
+- [3. Use it](#3-use-it)
+- [How it works](#how-it-works)
+- [The dashboard](#the-dashboard)
+- [Remote sessions](#remote-sessions)
+- [SSH access for Claude](#ssh-access-for-claude)
+- [The VS Code extension](#the-vs-code-extension)
+- [Security](#security)
+- [Updating](#updating)
+- [Troubleshooting](#troubleshooting)
+- [Uninstall](#uninstall)
+- [Development](#development)
+
+## Requirements
+
+| Where | What |
+|---|---|
+| Tail Server | Docker (or a Linux machine with systemd and Node 22.13+), and an **https** address in front of it (a reverse proxy or a tunnel) |
+| Each PC | [Claude Code](https://code.claude.com) (terminal or editor extension) and [Node.js](https://nodejs.org) 22.13 or newer. On Windows, [Git for Windows](https://git-scm.com/download/win), which Claude Code uses as its shell |
+
+## 1. Run a Tail Server
 
 ```sh
 git clone https://github.com/sgorbietto/0effort_tail.git
@@ -21,145 +52,163 @@ docker compose up -d
 docker compose logs tail      # shows the first-run code
 ```
 
-Open `http://localhost:8080`, enter the first-run code and follow the setup: administrator, branding, who can
-join, sign-in methods, sync defaults, public address. Everything can be changed later in **Settings**.
+Open `http://localhost:8080`, enter the first-run code and follow the setup. It covers the administrator,
+branding, who can join, sign-in methods, sync defaults and the public address. You can change all of it later in
+**Settings**.
 
 - The container listens on `127.0.0.1:8080` only. Put it behind a reverse proxy or a tunnel that serves
-  **https**: PCs refuse to link to a server over plain http unless it is on the same machine.
-- Behind Cloudflare, set `TAIL_CLIENT_IP_HEADER: cf-connecting-ip` in `docker-compose.yml`, so rate limits see
+  **https**. A PC refuses to link to a server over plain http unless the server is on the same machine.
+- Behind Cloudflare, set `TAIL_CLIENT_IP_HEADER: cf-connecting-ip` in `docker-compose.yml`, so that rate limits see
   each visitor's own address.
-- All data (database, encrypted archives, uploaded logos) lives in the `tail-data` volume. Back it up.
-- Locked out (lost password, lost phone, or the only admin locked)? On the server:
+- All data lives in the `tail-data` volume: the database, the encrypted archives and any uploaded logos.
+  **Back it up.**
+- Without Docker: `deploy/tail-server.service` runs the server as a systemd service, and `deploy/update.sh`
+  updates it.
+- Locked out (lost password, lost phone, or the only admin is locked)? On the server,
   `docker compose exec tail node server/src/cli.js reset-link <username> --clear-2fa` prints a one-time reset link.
-- The server never sees your workspaces in clear: they are encrypted on your PCs with a key only your
-  encryption passphrase (or your recovery code) can open.
 
-## Link a PC
+## 2. Link a PC
 
-You need [Claude Code](https://code.claude.com) and Node 22.13 or newer (the plugin's hooks run on Node).
-
-In the Tail Server, **Link a PC** shows one command with the server address and a one-time code. On the PC:
+In the Tail Server, **Link a PC** shows one command with the server address and a one-time code. Run it in a
+terminal on the PC:
 
 ```sh
 npx github:sgorbietto/0effort_tail pair https://tail.example.com AB12CD
 ```
 
-It installs what is missing (the `0effort-tail` plugin, [ponytail](https://github.com/DietrichGebert/ponytail),
-restic) and updates what is there, then waits for you to approve the PC in the browser with your encryption
-passphrase. If the user is already linked it asks before linking again.
+The command installs whatever is missing: the `0effort-tail` Claude Code plugin, ponytail and restic. Then it waits
+for you to approve the PC in the browser with your encryption passphrase. The PC and the approve page show the same
+short fingerprint (`ABCD-EFGH`). Approve only when they match.
 
-**One install per PC user.** Everything Tail installs lives in the OS user's home (`~/.claude`,
-`~/.config/0effort-tail`): another user of the same PC installs and links their own, and the dashboard shows each
-as `PC-NAME · user`. The installer says which user it installs for.
+You don't need to restart your editor: Claude Code sessions that were already open pick up Tail, even if you
+installed Node after opening them.
 
-**Updating a PC.** In a terminal, then close and reopen Claude (or reload the editor window):
+**One install per PC user.** Everything Tail installs lives in the OS user's home (`~/.claude` and
+`~/.config/0effort-tail`). Another user of the same PC installs and links their own copy, and the dashboard shows
+each one as `PC-NAME · user`.
 
-```sh
-npx -y github:sgorbietto/0effort_tail update
-```
+Prefer to install by hand? Run `claude plugin marketplace add sgorbietto/0effort_tail` and
+`claude plugin install 0effort-tail@0effort-tail`, then `/0effort-tail:tail pair <server> <code>` in Claude.
 
-It updates the marketplace and the plugins, and reinstalls the plugin when Claude Code lists it but its folder is
-gone (none of its hooks would run). The dashboard's PC list shows each PC's plugin version and whether it is
-behind, with this command to copy. Or by hand:
+## 3. Use it
 
-```sh
-claude plugin marketplace add sgorbietto/0effort_tail
-claude plugin install 0effort-tail@0effort-tail
-```
-
-then `/0effort-tail:tail pair https://tail.example.com AB12CD` in Claude.
-
-From then on every session starts from the latest version and every turn is saved. In a folder, `/tail add` makes
-it a workspace.
-
-Every workspace has an ID of 8 capital letters and digits (shown by `/tail list` and in the dashboard).
+Open Claude in a folder and run `/tail add`: the folder becomes a workspace. From then on, every session starts from
+the latest version and every turn is saved. On another PC, `/tail take --id <ID>` brings the workspace there.
 
 | Command | What it does |
 |---|---|
-| `/tail list` | Your workspaces: ID, name, latest version, which PC is using it |
-| `/tail status` | This workspace: latest version, lock, queue |
-| `/tail add` | Makes this folder a workspace and uploads its first version in the background |
-| `/tail take [--id ID]` | Takes the lock and brings in the latest version; in a folder that is no workspace, `--id` makes it that workspace on this PC: into this folder when it is empty, else into a subfolder named after it; a workspace folder moved on this PC is followed, with its chats |
+| `/tail list` | Your workspaces: ID, name, latest version, which PC is using each one |
+| `/tail status` | This workspace: latest version, lock, upload queue |
+| `/tail add [--mode full\|claude-untracked\|claude]` | Makes this folder a workspace and uploads its first version in the background |
+| `/tail take [--id ID]` | Takes the lock and brings in the latest version. In a folder that is not a workspace, `--id` makes it that workspace on this PC: into this folder when it is empty, otherwise into a subfolder named after the workspace |
 | `/tail release` | Gives the lock back |
-| `/tail restore [--id ID] [version] [folder]` | A version (default: the latest) into a folder (default: this one) |
-| `/tail point "why"` | A restore point: a named version, now |
-| `/tail pair <server> [code]` | Links this PC; the approval is awaited in the background |
+| `/tail restore [--id ID] [version] [folder]` | Restores a version (default: the latest) into a folder (default: this one) |
+| `/tail point "why"` | Saves a restore point now: a version with a name |
+| `/tail ssh <server> -- <command>` | Runs a command on a server you were given SSH access to |
+| `/tail pair <server> [code]` | Links this PC. The approval is awaited in the background |
+| `/tail help` | Lists the commands |
 
-Claude Code names plugin commands `/0effort-tail:tail`; the short `/tail` is a user command the plugin keeps in
-`~/.claude/commands/tail.md`. It runs `~/.config/0effort-tail/tail.mjs`, which finds the installed plugin each
-time, so an update never leaves it pointing at a version that is gone; with no plugin on disk it says how to
-repair it (a `/tail` of your own is left alone). The quick
-ones (`list`, `status`, `add`, `release`, `point`, `pair`) are answered at once by a hook, without a turn of Claude.
-A `take` or `restore` that runs longer than two minutes carries on in the background and Claude tells you when it
-is done: wait for it before working.
+Every workspace has an ID of 8 capital letters and digits. You can see it in `/tail list` and in the dashboard. The
+quick commands (`list`, `status`, `add`, `release`, `point`, `pair`, `help`) are answered at once, without using a
+turn of Claude. A `take` or `restore` that runs longer than two minutes carries on in the background, and Claude
+tells you when it is done. Wait for it before working.
 
-**Restore points.** Claude is told to make one by itself before a risky change (migrations, wide refactors, mass
-deletions, rewriting git history, major upgrades); the plugin allows exactly that command in
-`~/.claude/settings.json`, nothing more.
+## How it works
 
-**Folders.** A workspace may be in a differently named folder on each PC: versions are restored into this PC's
-folder, and Claude is told at every start where the workspace is here, so notes use paths relative to it. What the
-OS keeps about a folder (`desktop.ini` with its icon, `Thumbs.db`, `.DS_Store`) is never synced.
+**Versions and the lock.** Each workspace has a lock that is held by one PC at a time. At the end of every turn the
+plugin saves a version in the background. When Claude opens on a PC that is behind, the latest version is restored
+first. Any local work is kept as a safety copy before anything is overwritten. A turn made while another PC held the
+workspace is also kept as a safety copy, so it never covers the newer work. Safety copies stay for 24 hours.
 
-**Ponytail.** Ponytail's board keeps a ledger per folder; Tail carries the workspace's rows with each version and
-merges them into each PC's ledger under that PC's folder, so every PC's board shows the sessions of all of them.
-The same rows go to the Tail Server at each push (in plaintext, like the usage figures): the dashboard's
-**Statistics** page and each workspace's *Statistics* tab show ponytail's board for every PC, with the PC each
-session started on.
+**What is synced.** Choose a mode per workspace:
 
-**Git workspaces.** In "Claude + outside git" mode a version holds the files git does not track and Claude's state,
-plus where the code comes from. Restored into an empty folder, the repository is cloned first at that version's
-commit, with this PC's own git credentials.
+| Mode | Syncs |
+|---|---|
+| `full` | The whole folder, `.git` included, plus Claude's state |
+| `claude-untracked` | Claude's state, plus the files git does not track. When restored into an empty folder, the repository is cloned first at that version's commit, with this PC's own git credentials |
+| `claude` | Claude's state only: memory, chats, `CLAUDE.md`, `.claude/` |
 
-**Plugins and MCP.** Each version records the plugins in use and the names of the MCP servers. A restore on
-another PC proposes the missing plugins (Claude Code asks when the folder opens) and names the missing MCP servers;
-their commands and tokens are never copied.
+Claude's state is the folder's `CLAUDE.md` and `.claude/`, plus its memory and chats from `~/.claude/projects`.
+A few files are never synced: secrets by name (`.env*`, `*.pem`, `*.key`, `id_*`, `*.p12`, `*.pfx`, `credentials*`,
+`.ssh/`, `*.kdbx`) and OS clutter (`desktop.ini`, `Thumbs.db`, `.DS_Store`). `node_modules/`, `.venv/`, `dist/`,
+`build/`, `__pycache__/` and `.cache/` are excluded by default, and you can change that.
 
-## The VS Code extension
+**Folders.** A workspace can be in a differently named folder on each PC. A workspace folder moved on a PC is
+followed, with its chats. At every start Claude is told where the workspace is on this PC, so its notes use paths
+relative to the workspace.
 
-`vscode/` is an extension around the same client: it installs and updates the plugin, ponytail and restic, brings a
-workspace folder to its latest version as soon as it opens (before Claude), shows version and lock in the status bar
-and offers the commands in the palette ("Tail:"). Claude's turns stay with the plugin's hooks.
+**Restore points.** At the start of a session, Claude is told to make a restore point before a risky change
+(migrations, wide refactors, mass deletions, rewriting git history, major upgrades). The plugin allows exactly that
+one command in `~/.claude/settings.json` and nothing more.
 
-**Install:** in VS Code, Extensions tab → search **0effort Tail** (publisher `sgorbietto`), or
-`code --install-extension sgorbietto.0effort-tail`.
+**Plugins and MCP.** Each version records the plugins in use and the names of the MCP servers. A restore on another
+PC proposes the missing plugins (Claude Code asks when the folder opens) and names the missing MCP servers. Their
+commands and tokens are never copied.
 
-```sh
-cd vscode && npm run package                                  # → 0effort-tail-<version>.vsix
-node --test --import ./test/helpers/isolate.js vscode/e2e/run.mjs   # end to end, in the VS Code installed here
-```
+**A chat open in an old window.** A chat that went on on another PC arrives here with the next restore. A window
+that already had the chat open still shows the old copy, and writing there would split the chat in two. So
+messages in that window are stopped, with the way out, until the chat is opened again (in VS Code: Reload Window,
+then pick the chat). After three tries one message goes through, so a window is never stuck.
+
+**A long chat.** Every message sends the whole chat again. Past each 100k tokens of context, the plugin tells you
+once that a new chat (`/clear`) would save tokens. It reads the context from the chat's own file, with no Claude
+call.
+
+**Usage.** With each version the plugin sends what the turn used, read from Claude's transcripts on the PC: tokens
+per model (input, output, cache write, cache read), turns and active time. The server prices it with Anthropic's
+list prices, refreshed every day from LiteLLM's public price list (`server/src/prices.js` is the fallback;
+`TAIL_PRICES_URL=` set to empty turns the refresh off).
+
+**Ponytail.** Tail carries ponytail's per-folder rows with each version and merges them into each PC's ledger. That
+way every PC's board, and the dashboard's **Statistics** pages, show the sessions of all your PCs.
+
+**Git credentials** are never moved. If a workspace's `origin` cannot be reached from a PC, Claude says once to set
+up credentials there (for GitHub: `gh auth login`).
+
+## The dashboard
+
+- **Home and workspace pages.** Who is working on each workspace, its history (the turns of one work session are
+  grouped, and restore points stand out), the PCs that used it, and the actions. A progress bar shows uploads and
+  restores as they happen.
+- **Actions.** How actions reach a PC is chosen at setup and in Settings → Sync:
+  - **Copy** (default): each action shows the `/tail …` command to paste in Claude.
+  - **Remote**: the action is sent to a PC where Claude is open on that workspace. It is sealed in the browser with
+    a key derived from your workspace key (your passphrase is asked once per tab). The server relays it but can
+    neither read nor forge it. The PC accepts it only for itself, within 2 minutes and only once. Commands that
+    change files wait for Claude's current turn to end.
+- **Trash.** A deleted workspace stays in the trash for 7 days, then it is removed (its encrypted snapshots are
+  removed by the owner's next PC). Nothing on any PC is deleted. *Delete now* skips the wait. A deleted account
+  also stays in the trash for 7 days, and an admin can restore it.
+- **People and roles.** Invites, optional registration with approval, roles with permissions and limits
+  (workspaces, PCs, storage, remote sessions), password with two-factor, passkeys, and GitHub, Google or OpenID
+  Connect sign-in.
+- **Statistics.** Time, cost and tokens per day, plus ponytail's board for every PC.
+- English and Italian, light and dark, from phone to desktop.
 
 ## Remote sessions
 
-Claude Code on a workspace from the dashboard, with no PC: Claude works in a container on a **runner** (a machine
-with Docker) and you write to it from a chat in the browser, phone included. Off until the admin turns it on in
-**Settings → Remote sessions**; a role needs *Start remote Claude sessions* and sets its limits (sessions at once,
-vCPU, RAM, idle minutes). Design: [`docs/specs/2026-11-14-remote-sessions-design.md`](docs/specs/2026-11-14-remote-sessions-design.md).
+Claude Code on a workspace from the dashboard, with no PC. Claude works in a container on a **runner** (a machine
+with Docker), and you write to it from a chat in the browser. This is off until an admin turns it on in
+**Settings → Remote sessions**. A role needs *Start remote Claude sessions* and sets its limits (sessions at once,
+vCPU, RAM, idle minutes).
 
-- **Runners connect out** to the Tail Server (no open port, works behind NAT). The admin adds one with a one-time
-  code, on this machine or another, and approves it when the fingerprint of its key matches what it printed. Each
-  runner gives at most the vCPU, RAM and sessions the admin set; beyond that no session starts.
-- **Starting** (workspace → *Remote session*): runner, vCPU and RAM within the role's limits and the runner's free
-  room (an admin has no limits but still chooses). The browser seals the workspace key and your Claude token (saved in
-  Profile, sealed with your passphrase) for that runner's key: the server relays them and cannot open them. The
-  runner does see the workspace in clear while the session runs.
-- **The container** is a device of yours for that workspace only, with a token that dies with the session. It takes the
-  workspace (and the lock) and runs one Claude Code session through the Agent SDK, set up as on your PC: the plugins,
-  MCP servers and preferences each version carries (in `tail-session.json`, inside the encrypted version), the
-  workspace's own settings and permissions. It forks the latest chat (a PC may still have it open) and reaches the PCs
-  as a chat to `/resume`. Claude's questions and permission requests wait for your answer in the dashboard. It saves
-  a version after every turn, and at the end (you stop it, or nobody writes for the idle minutes) saves a last one,
-  gives the lock back and is destroyed. Chat messages are sealed with the workspace key both ways.
-- **Permissions follow the workspace's settings**, as on a PC; the boundary is still the container (unprivileged user, no
-  capabilities, CPU/RAM/PID limits, its own network `tailrun` that must only reach the Internet: see the nftables rule
-  in the settings page). Private git repositories need a GitHub token in Profile.
+- **Runners connect out** to the Tail Server, so they need no open port and work behind NAT. The admin adds a
+  runner with a one-time code and approves it when its key fingerprint matches.
+- **Starting.** The browser seals the workspace key and your Claude token (saved in Profile, sealed with your
+  passphrase) for that runner's key, so the server relays them without being able to open them. The runner does
+  see the workspace in clear while the session runs.
+- **The container** is a device of yours for that workspace only. Its token dies with the session. It takes the
+  workspace and the lock, and runs Claude Code with your plugins, MCP servers and settings. It saves a version after
+  every turn. At the end (you stop it, or the idle time runs out) it saves a last version, gives the lock back and is
+  destroyed. Chat messages are sealed with the workspace key both ways.
+- **Isolation.** The container runs as an unprivileged user with no capabilities and with CPU, RAM and PID limits.
+  It is on its own network (`tailrun`), which must only reach the Internet.
 
-The settings page shows these steps with your code and server address (and, on the Tail Server's own machine, copies
-the program from the server's checkout instead of GitHub). On the runner's machine, a Linux one with systemd, one
-command at a time, as a user with sudo:
+The settings page shows the setup with your code and server address. On the runner's machine (Linux with systemd),
+one command at a time, as a user with sudo:
 
 ```sh
-# 0. Requirements: systemd, Docker (docs.docker.com/engine/install), Node 22.13+ installed system-wide (not nvm), git
+# 0. Requirements: systemd, Docker, Node 22.13+ installed system-wide (not nvm), git
 systemctl --version | head -1; sudo docker version --format 'Docker {{.Server.Version}}'; node --version; git --version
 # 1. A user for the runner only, in the docker group; the last line must print Node's version
 id tail-runner >/dev/null 2>&1 || sudo useradd --system --create-home --groups docker tail-runner; sudo -H -u tail-runner node --version
@@ -176,99 +225,81 @@ sed "s|/usr/bin/node|$(command -v node)|" /opt/0effort_tail/deploy/tail-runner.s
 sudo journalctl -u tail-runner -f
 ```
 
-Steps 1 and 2 skip themselves when already done. The image (`runner/Dockerfile`) holds Node, Claude Code, git, restic
-and the Tail client.
+Design: [`docs/specs/2026-11-14-remote-sessions-design.md`](docs/specs/2026-11-14-remote-sessions-design.md).
 
 ## SSH access for Claude
 
-Claude can reach your servers over SSH with **no lasting key on any PC**: the Tail Server has its own certificate
+Claude can reach your servers over SSH with **no lasting key on any PC**. The Tail Server has its own certificate
 authority and signs a one-hour certificate for a key the PC makes on the spot. A certificate works only from the IP
-that asked for it and only as the unix user the admin chose; for root, or a user that can become root, each one waits
-for the person to approve it with a passkey or the authenticator app. Every certificate is logged.
+that asked for it, and only as the unix user the admin chose. For root, or for a user that can become root, you
+approve each certificate with a passkey or your authenticator app. Every certificate is logged.
 
-The admin follows the guide in **Administration → SSH access**: add the server, run the command it shows on the host
-(it trusts the CA, keeps `authorized_keys` working, and checks `sshd` before reloading it), paste the host key it
-prints, give an access (user, unix user, approval) and run the commands shown for it. Roles need the permission
-"Reach servers over SSH" (off for everyone but the Global admin). Each person then switches an access on in the
-workspaces that need it (workspace page, Manage); Claude is told at session start and runs
-`/tail ssh <server> -- <command>`. Design and risks: `docs/specs/2026-11-26-ssh-access-design.md`.
+The admin follows the guide in **Administration → SSH access**:
 
-## The dashboard
+1. Add the server.
+2. Run the command the page shows on the host. It trusts the CA, keeps `authorized_keys` working, and checks `sshd`
+   before reloading it.
+3. Paste the host key the command prints.
+4. Give an access (user, unix user, approval) and run the commands shown for it.
 
-Every workspace has its page: who is working on it, its history with the restore points, the PCs that used it,
-and the actions. How actions reach a PC is chosen at setup (and in Settings → Sync):
+Roles need the permission "Reach servers over SSH", which is off for everyone but the Global admin. Each person then
+switches an access on in the workspaces that need it, and Claude runs `/tail ssh <server> -- <command>`. Design and
+risks: [`docs/specs/2026-11-26-ssh-access-design.md`](docs/specs/2026-11-26-ssh-access-design.md).
 
-- **Copy** (default): each action shows the `/tail …` command, with the ID and version, to paste in Claude.
-- **Remote**: the action is sent to a PC where Claude is open on that workspace. The command is sealed in the
-  browser with a key derived from your workspace key (your encryption passphrase is asked once per tab), so the
-  Tail Server relays it but can neither read nor forge it; the PC accepts it only for itself, within 2 minutes,
-  once. Commands that change files wait for Claude's current turn to end. The listener lives as long as the
-  Claude session; a folder that becomes a workspace mid-session starts it at the next prompt.
+## The VS Code extension
 
-A version is saved at every turn; the history groups the turns of one work session (same PC, less than 30 minutes
-apart) in one row that opens to show them. Restore points and safety copies always stand alone.
+`vscode/` is an extension around the same client. It installs and updates the plugin, ponytail and restic. It
+brings a workspace folder to its latest version as soon as the folder opens (before Claude starts), shows the
+version and the lock in the status bar, and offers the commands in the palette ("Tail:"). Claude's turns are still
+handled by the plugin's hooks.
 
-**Progress.** While a PC uploads a version or restores one (at the end of a turn, from `/tail`, or from the
-dashboard), the workspace shows a progress bar on the dashboard; a PC that stops reporting for a minute shows as
-interrupted.
+Install it from the Extensions tab (search **0effort Tail**, publisher `sgorbietto`), or run
+`code --install-extension sgorbietto.0effort-tail`.
 
-**Help.** `/tail help` (or `/tail` alone) lists the commands, answered by the hook with no turn of Claude.
+## Security
 
-**Deleting now.** From the trash, *Delete now* removes a workspace for good without waiting 7 days: admins, and
-roles with *Delete a workspace in the trash for good*.
+- **Encryption on the PC.** Each user has a workspace key: 32 random bytes made in the browser, used as the password
+  of that user's restic repository. The server keeps the key only wrapped (AES-256-GCM) under your passphrase
+  (PBKDF2-SHA256, 600,000 iterations), plus a second copy under a recovery code shown once. Without both, the data
+  cannot be recovered, by you or by anyone else.
+- **Linking a PC.** The key reaches a new PC sealed for that PC's own X25519 key, after you approve it in the browser
+  with your passphrase.
+- **Append-only storage.** PCs can add versions but not delete them. Pruning needs a short-lived grant from the
+  dashboard.
+- **Sign-in.** scrypt password hashes, lockout after repeated failures, rate limits, TOTP two-factor with backup
+  codes, passkeys (WebAuthn), CSRF protection on every browser call, and a strict Content-Security-Policy.
+- **Known limit.** As with any web vault, the page that unlocks your key is served by the server. A compromised
+  server could serve a malicious page.
 
-**Pairing.** The PC and the approve page show the same short fingerprint of the PC's key (ABCD-EFGH): approve only
-when both match. Opening a pairing link binds nothing; only the approval (with your passphrase) does, and the PC then
-says which account it joined.
+## Updating
 
-**Encryption passphrase.** Changing it asks for the account password too, and never touches the recovery wrap: the
-recovery code always opens the key. A PC removed from the dashboard forgets its token but keeps the key.
+New versions are published under [Releases](https://github.com/sgorbietto/0effort_tail/releases).
 
-**Safety copies.** Before a restore overwrites a folder, its local work is saved as a safety copy (this happens by
-itself when Claude opens on a PC behind the latest version: work always goes on from there); a turn made
-while another PC had the workspace is one too (it never covers the newer work). Each stays 24 hours, then leaves the
-history, and the owner's next PC removes its encrypted snapshot.
-Claude, the editor and `/tail take` opening at once on one PC save that work once: the others wait and find the
-folder up to date.
+- **A PC:** run `npx -y github:sgorbietto/0effort_tail update`, then open a new Claude session (or reload the editor
+  window). The dashboard's PC list shows each PC's plugin version and whether it is behind, with this command to
+  copy. Running the command again also repairs an install whose plugin folder went missing.
+- **The server (Docker):** run `git pull && docker compose up -d --build`.
+- **The server (systemd):** run `sudo sh deploy/update.sh`.
 
-**A chat open in an old window.** A chat that went on on another PC comes here with the next restore, but a window
-that had it open still shows what it had: a message written there would split the chat in two. Its messages are
-stopped, with the way out, until the chat is opened again for real (in VS Code: Reload Window, then pick it; clicking
-it in the history while it is open does not reload it); after three, one goes through, so a window is never stuck.
-Opening a chat ends the session that was open in that panel: its end gives the lock back only if no newer session on
-this PC took it meanwhile.
+## Troubleshooting
 
-**A long chat.** Every message sends the whole chat again. At the end of a turn the plugin reads the context the
-last answer used from the chat's own file (no Claude call, no tokens) and, past each 100k tokens, tells you once that
-a new chat (`/clear`) would save tokens.
+| Symptom | Fix |
+|---|---|
+| `/tail` says the plugin is missing or broken | Run `npx -y github:sgorbietto/0effort_tail update`, then open a new Claude session |
+| `node: command not found` from `/tail` or the hooks (macOS, Linux) | Claude Code was started before Node was installed: restart it. On Windows, running the installer again fixes it without a restart |
+| The PC does not appear updated in the dashboard | A PC updates the dashboard each time it talks to the server: run `/tail status` there. If that fails too, see the first two rows |
+| `in use on <PC>` | Another PC holds the lock: `/tail take` continues here |
+| Git cannot reach `origin` on this PC | Set up git's credentials on this PC (for GitHub: `gh auth login`) |
 
-**Deleting an account** (by its owner in Profile, with the password, or by an admin) puts it in the trash with all
-its data for 7 days: an admin restores it from the Trash, its PCs paired as before (they are refused meanwhile, not
-unpaired); then it goes for good with its encrypted archive. The last active admin cannot be deleted.
+## Uninstall
 
-**Deleting a workspace** puts it in the trash for 7 days, then it goes for good (its encrypted snapshots are
-removed by the owner's next PC: the server never has the key). Nothing on any PC is deleted: the folder stays and
-`/tail add` makes it a workspace again. Admins see and restore everyone's trash; a person sees their own only if
-their role has *See and restore their own deleted workspaces*.
-
-**Usage.** With each version the plugin sends what the turn used, read from Claude's own transcripts on the PC:
-tokens per model (input, output, cache write, cache read), turns and active time. The Tail Server prices it
-with Anthropic's list prices, refreshed by itself every day from LiteLLM's public price list (saved in the data
-folder; the table in `server/src/prices.js` is only the fallback; `TAIL_PRICES_URL=` empty turns the refresh off),
-so a price change never needs anyone to touch it. A resumed session repeats the whole chat in a new transcript:
-only the lines after the last read count. The Statistics pages
-chart time, cost and tokens per day from these turns, while the list of sessions comes from ponytail.
-
-**Git.** Tail never moves credentials. If a workspace's `origin` cannot be reached from a PC, Claude says once
-to set up git's credentials there (for GitHub: `gh auth login`).
-
-**Uninstall:** `claude plugin uninstall 0effort-tail@0effort-tail`, then delete `~/.claude/commands/tail.md` and
-`~/.config/0effort-tail/` (with the launcher `tail.mjs`).
+Run `claude plugin uninstall 0effort-tail@0effort-tail`, then delete `~/.claude/commands/tail.md` and
+`~/.config/0effort-tail/`.
 
 ## Development
 
-Node 22.13 or newer, git, and on Linux/macOS `bunzip2`. The device side has no npm dependencies; the server has
-two (`@simplewebauthn/server` for passkeys, `openid-client` for OpenID Connect).
+You need Node 22.13 or newer, git, and on Linux or macOS `bunzip2`. The device side has no npm dependencies. The
+server has two: `@simplewebauthn/server` for passkeys and `openid-client` for OpenID Connect.
 
 ```sh
 npm ci --prefix server
@@ -276,13 +307,22 @@ node scripts/fetch-binaries.js   # pinned restic and rest-server into .bin/, che
 npm test                         # unit, server, client and the two-device end-to-end test
 ```
 
-Run the server from the repo: `TAIL_DATA=./data TAIL_BIN_DIR=./.bin node server/src/main.js`.
+To run the server from the repo: `TAIL_DATA=./data TAIL_BIN_DIR=./.bin node server/src/main.js`.
 
-Layout: `shared/` (protocol constants, WebCrypto key handling for browser and device), `server/` (Tail Server:
-API, sign-in, restic proxy, and the browser app in `server/public/`), `client/` (the device side the plugin
-wraps: hooks, `tail` CLI, sync engine).
+To build the VS Code extension: `cd vscode && npm run package` makes `0effort-tail-<version>.vsix`, and
+`node --test --import ./test/helpers/isolate.js vscode/e2e/run.mjs` runs its end-to-end test in the VS Code
+installed on the PC.
 
-Fonts: Inter, Space Grotesk and JetBrains Mono under the SIL Open Font License (`server/public/fonts/OFL.txt`).
+Layout:
+- `shared/`: protocol constants and WebCrypto key handling, for the browser and the PC.
+- `server/`: the Tail Server (API, sign-in, restic proxy) and the browser app in `server/public/`.
+- `client/`: the PC side that the plugin wraps (hooks, the `tail` CLI, the sync engine).
+- `runner/`: remote sessions.
+- `vscode/`: the extension.
+
+Design notes are in [`docs/specs/`](docs/specs/).
+
+Fonts: Inter, Space Grotesk and JetBrains Mono, under the SIL Open Font License (`server/public/fonts/OFL.txt`).
 QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase, MIT.
 
 License: [MIT](LICENSE).
