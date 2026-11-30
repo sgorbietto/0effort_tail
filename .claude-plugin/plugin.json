@@ -1,6 +1,6 @@
 {
   "name": "0effort-tail",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Work continuity for Claude Code across devices, self-hosted and encrypted. craft with 0effort",
   "author": { "name": "sgorbietto", "url": "https://github.com/sgorbietto" },
   "homepage": "https://github.com/sgorbietto/0effort_tail"
