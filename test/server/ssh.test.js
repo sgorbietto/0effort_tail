@@ -174,3 +174,15 @@ test('install command: trusts the CA, checks sshd before reloading, prints the h
   assert.ok(ca.install.indexOf('sshd -t') < ca.install.indexOf('systemctl reload'))
   assert.match(ca.install, /AuthorizedPrincipalsFile \/etc\/ssh\/tail_principals\/%%u/)
 })
+
+test('exec: off unless the server has an exec host; then bad commands and unapproved requests are refused', async t => {
+  const { admin, dev, ws, server } = await setup(t)
+  const pub = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl x'
+  const cert = (await dev.post('/api/ssh/certs', { server: 'web1', workspace_id: ws.id, pubkey: pub })).body
+  assert.equal(cert.exec, false)
+  assert.equal((await dev.post(`/api/ssh/certs/${cert.id}/exec`, { command: 'id' })).body.code, 'no_exec')
+  assert.equal((await admin.put(`/api/ssh/servers/${server.id}`, { exec_host: 'not-an-ip' })).body.code, 'bad_exec_host')
+  assert.equal((await admin.put(`/api/ssh/servers/${server.id}`, { exec_host: '127.0.0.1' })).status, 204)
+  assert.equal((await dev.post(`/api/ssh/certs/${cert.id}/exec`, { command: '' })).body.code, 'bad_command')
+  assert.equal((await dev.get(`/api/ssh/certs/${cert.id}`)).body.exec, true)
+})

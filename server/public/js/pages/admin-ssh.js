@@ -213,6 +213,7 @@ function serverForm(s, save) {
       ${field({ id: 'sv-host', label: t('ssh.host'), value: s?.host ?? '', placeholder: '203.0.113.10' })}
       ${field({ id: 'sv-port', label: t('ssh.port'), type: 'number', value: String(s?.port ?? 22) })}
     </div>
+    ${field({ id: 'sv-exec', label: t('ssh.execHost'), value: s?.execHost ?? '', required: false, placeholder: '127.0.0.1', hint: t('ssh.execHint') })}
     <details class="well" ?open=${Boolean(s?.gate)}><summary>${t('ssh.gateTitle')}</summary><div class="stack">
       <p class="small muted">${t('ssh.gateHint')}</p>
       ${field({ id: 'sv-gate', label: t('ssh.gateUrl'), type: 'url', value: s?.gateUrl ?? '', required: false, placeholder: 'https://' })}
@@ -223,7 +224,7 @@ function serverForm(s, save) {
     event.preventDefault()
     const f = form.elements
     try {
-      await save({ name: f['sv-name'].value, host: f['sv-host'].value, port: Number(f['sv-port'].value), gate_url: f['sv-gate'].value, gate_token: f['sv-token'].value })
+      await save({ name: f['sv-name'].value, host: f['sv-host'].value, port: Number(f['sv-port'].value), exec_host: f['sv-exec'].value, gate_url: f['sv-gate'].value, gate_token: f['sv-token'].value })
     } catch (error) {
       form.querySelector('[data-errors]').replaceChildren(alertBox(errorText(error)))
     }

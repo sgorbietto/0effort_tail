@@ -782,6 +782,8 @@
  "ssh.nameHint": "what Claude types: /tail ssh <name>",
  "ssh.host": "Host",
  "ssh.port": "Port",
+ "ssh.execHost": "Run from the Tail Server (optional)",
+ "ssh.execHint": "The address this Tail Server reaches the server at (127.0.0.1 if both run on one machine). When set, the Tail Server runs the commands itself: the port stays closed and the client's address does not matter.",
  "ssh.gateTitle": "Gate (optional)",
  "ssh.gateHint": "For a server that keeps its SSH port closed and opens it per IP through a web service. When it signs a certificate, this Tail Server calls POST <URL> {\"ip\": \"…\"} with Authorization: Bearer <token>, so the token never sits on a PC.",
  "ssh.gateUrl": "Gate URL",

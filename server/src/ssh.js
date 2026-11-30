@@ -3,7 +3,11 @@
 // to the IP that asked. Design: docs/specs/2026-11-26-ssh-access-design.md.
 
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
+import { execFile, execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { verifyAuthenticationResponse, generateAuthenticationOptions } from '@simplewebauthn/server'
 
@@ -207,6 +211,7 @@ export function registerSsh(r, { db, now, device, browserRoute, serverKey, ipHea
     port: s.port,
     hostKey: s.host_key,
     hostKeyFingerprint: s.host_key ? lineFingerprint(s.host_key) : null,
+    execHost: s.exec_host,
     gateUrl: s.gate_url,
     gate: Boolean(s.gate_url),
     createdAt: s.created_at,
@@ -277,7 +282,7 @@ export function registerSsh(r, { db, now, device, browserRoute, serverKey, ipHea
   const liveGrant = row => {
     if (!can(db, row.user_id, 'ssh.access')) throw new HttpError(404, 'not_found')
     const grant = db
-      .prepare(`SELECT g.*, s.name AS server_name, s.host, s.port, s.host_key, s.gate_url FROM ssh_grants g
+      .prepare(`SELECT g.*, s.name AS server_name, s.host, s.port, s.host_key, s.gate_url, s.exec_host FROM ssh_grants g
         JOIN ssh_servers s ON s.id = g.server_id
         JOIN ssh_workspace_grants wg ON wg.grant_id = g.id AND wg.workspace_id = ?
         JOIN workspaces w ON w.id = wg.workspace_id AND w.user_id = g.user_id AND w.status = 'active'
@@ -312,6 +317,7 @@ export function registerSsh(r, { db, now, device, browserRoute, serverKey, ipHea
     port: grant.port,
     host_key: grant.host_key,
     gate: Boolean(grant.gate_url),
+    exec: Boolean(grant.exec_host),
   })
 
   // ---------- admin: the CA, servers, accesses, the log ----------
@@ -388,7 +394,14 @@ export function registerSsh(r, { db, now, device, browserRoute, serverKey, ipHea
     }
     if (typeof body.gate_token === 'string' && body.gate_token) gateToken = seal(serverKey, body.gate_token)
     if (gateUrl && !gateToken) bad('bad_gate')
-    return { name, host, port, hostKey, gateUrl, gateToken }
+    // The address this machine itself reaches the server at (127.0.0.1 when Tail runs on it): setting it switches on
+    // "the server runs the command", so the client's address stops mattering and the gate stays shut.
+    let execHost = old.exec_host ?? null
+    if (body.exec_host !== undefined) {
+      execHost = String(body.exec_host ?? '').trim() || null
+      if (execHost && !ipv4(execHost)) bad('bad_exec_host')
+    }
+    return { name, host, port, hostKey, gateUrl, gateToken, execHost }
   }
 
   browserRoute('POST', '/api/ssh/servers', async ({ req, userId }) => {
@@ -396,8 +409,8 @@ export function registerSsh(r, { db, now, device, browserRoute, serverKey, ipHea
     const v = serverBody(await readJson(req))
     if (db.prepare('SELECT 1 FROM ssh_servers WHERE name = ?').get(v.name)) throw new HttpError(409, 'name_taken')
     const id = newId()
-    db.prepare('INSERT INTO ssh_servers (id, name, host, port, host_key, gate_url, gate_token, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, v.name, v.host, v.port, v.hostKey, v.gateUrl, v.gateToken, now())
+    db.prepare('INSERT INTO ssh_servers (id, name, host, port, host_key, gate_url, gate_token, exec_host, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, v.name, v.host, v.port, v.hostKey, v.gateUrl, v.gateToken, v.execHost, now())
     return reply(201, { id })
   })
 
@@ -412,8 +425,8 @@ export function registerSsh(r, { db, now, device, browserRoute, serverKey, ipHea
     const old = server(params.id)
     const v = serverBody(await readJson(req), old)
     if (db.prepare('SELECT 1 FROM ssh_servers WHERE name = ? AND id != ?').get(v.name, old.id)) throw new HttpError(409, 'name_taken')
-    db.prepare('UPDATE ssh_servers SET name = ?, host = ?, port = ?, host_key = ?, gate_url = ?, gate_token = ? WHERE id = ?')
-      .run(v.name, v.host, v.port, v.hostKey, v.gateUrl, v.gateToken, old.id)
+    db.prepare('UPDATE ssh_servers SET name = ?, host = ?, port = ?, host_key = ?, gate_url = ?, gate_token = ?, exec_host = ? WHERE id = ?')
+      .run(v.name, v.host, v.port, v.hostKey, v.gateUrl, v.gateToken, v.execHost, old.id)
   })
 
   browserRoute('DELETE', '/api/ssh/servers/:id', ({ params, userId }) => {
@@ -602,6 +615,44 @@ export function registerSsh(r, { db, now, device, browserRoute, serverKey, ipHea
       throw new HttpError(502, 'gate_failed')
     }
     if (!res.ok) throw new HttpError(502, 'gate_failed', { status: res.status })
+  })
+
+  // The server runs the command itself (ssh to exec_host, a two-minute certificate for a throwaway key): the approved
+  // request is the permission, the client's address does not matter. Output is text, capped; every command is logged.
+  const running = new Set()
+  r.add('POST', '/api/ssh/certs/:id/exec', async ({ req, params }) => {
+    const row = deviceRequest(req, params.id)
+    if (row.state !== 'signed' || row.valid_before <= now()) throw new HttpError(410, 'expired')
+    const grant = liveGrant(row)
+    if (!grant.exec_host || !grant.host_key) throw new HttpError(404, 'no_exec')
+    const command = (await readJson(req)).command
+    if (typeof command !== 'string' || !command || command.length > 8000 || command.includes('\0')) bad('bad_command')
+    rateLimit(`ssh-exec:${row.id}`, 120, 60_000, now(), buckets)
+    if (running.size >= 4) throw new HttpError(429, 'busy')
+    const dir = mkdtempSync(join(tmpdir(), 'tail-exec-'))
+    running.add(dir)
+    const logId = newId()
+    db.prepare('INSERT INTO ssh_commands (id, request_id, at, command) VALUES (?, ?, ?, ?)').run(logId, row.id, now(), command.slice(0, 1000))
+    try {
+      execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'tail', '-f', join(dir, 'k')])
+      const at = now()
+      writeFileSync(join(dir, 'k-cert.pub'), signCertificate(ca(), {
+        pubkey: readFileSync(join(dir, 'k.pub'), 'utf8'), principal: `tail-${grant.id}`, keyId: `tail-exec:${row.id}`,
+        ip: grant.exec_host, from: at - 60_000, to: at + 120_000,
+      }) + '\n')
+      writeFileSync(join(dir, 'hosts'), `${grant.exec_host} ${grant.host_key}\n`)
+      const out = await new Promise(resolve =>
+        execFile('ssh', ['-i', join(dir, 'k'), '-o', 'IdentitiesOnly=yes', '-o', `UserKnownHostsFile=${join(dir, 'hosts')}`,
+          '-o', 'StrictHostKeyChecking=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-p', String(grant.port),
+          `${grant.unix_user}@${grant.exec_host}`, command], { timeout: 100_000, maxBuffer: 1_000_000 }, (error, stdout, stderr) =>
+          resolve({ code: error ? (typeof error.code === 'number' ? error.code : 255) : 0, stdout, stderr, truncated: error?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' })))
+      db.prepare('UPDATE ssh_commands SET code = ? WHERE id = ?').run(out.code, logId)
+      db.prepare('UPDATE ssh_grants SET last_used_at = ? WHERE id = ?').run(now(), grant.id)
+      return out
+    } finally {
+      running.delete(dir)
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   // What happened with the certificate: the admin's page shows whether each access works.

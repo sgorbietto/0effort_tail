@@ -782,6 +782,8 @@
  "ssh.nameHint": "quello che scrive Claude: /tail ssh <nome>",
  "ssh.host": "Host",
  "ssh.port": "Porta",
+ "ssh.execHost": "Esecuzione dal Tail Server (facoltativo)",
+ "ssh.execHint": "Indirizzo con cui questo Tail Server raggiunge il server (127.0.0.1 se girano sulla stessa macchina). Se compilato, i comandi li esegue il Tail Server stesso: la porta resta chiusa e l'indirizzo del client non conta.",
  "ssh.gateTitle": "Gate (facoltativo)",
  "ssh.gateHint": "Per un server che tiene chiusa la porta SSH e la apre per IP tramite un servizio web. Quando firma un certificato, questo Tail Server chiama POST <URL> {\"ip\": \"…\"} con Authorization: Bearer <token>, così il token non sta mai su un PC.",
  "ssh.gateUrl": "URL del gate",

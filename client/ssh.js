@@ -126,6 +126,16 @@ export async function sshRun({ device, workspaceId, server, command, api, run = 
     const cert = await certificate()
     if (cert.asked) return { code: 1, line: `tail: approve SSH as ${cert.asked.unix_user} on ${server} for 1 hour → ${cert.asked.approve_url} — once approved, run the same command again` }
     if (cert.waiting) return { code: 1, line: `tail: not approved yet → ${cert.waiting.approve_url} — once approved, run the same command again` }
+    if (cert.exec) {
+      const { status, data } = await api.raw('POST', `/api/ssh/certs/${encodeURIComponent(cert.id)}/exec`, { command })
+      if (status === 200) {
+        process.stdout.write(data.stdout ?? '')
+        process.stderr.write(data.stderr ?? '')
+        if (data.truncated) process.stderr.write('tail: output cut at 1 MB\n')
+        return { code: data.code }
+      }
+      return { code: 1, line: `tail: ${server} did not run the command (${status})` }
+    }
     if (cert.gate) {
       try {
         await api.raw('POST', `/api/ssh/certs/${encodeURIComponent(cert.id)}/open`)

@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS ssh_requests (id TEXT PRIMARY KEY, grant_id TEXT NOT 
   device_id TEXT NOT NULL, workspace_id TEXT NOT NULL, ip TEXT NOT NULL, pubkey TEXT NOT NULL, state TEXT NOT NULL,
   created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, approved_by TEXT, signed_at INTEGER, valid_before INTEGER, cert TEXT,
   result TEXT);
+CREATE TABLE IF NOT EXISTS ssh_commands (id TEXT PRIMARY KEY, request_id TEXT NOT NULL, at INTEGER NOT NULL, command TEXT NOT NULL, code INTEGER);
 `
 
 // Columns added after part 1: ALTER only when missing, so an existing database upgrades in place.
@@ -88,6 +89,7 @@ const COLUMNS = {
   versions: [['label', 'TEXT'], ['env', 'TEXT']],
   devices: [['client_version', 'TEXT'], ['kind', "TEXT NOT NULL DEFAULT 'pc'"]],
   runners: [['place', 'TEXT']],
+  ssh_servers: [['exec_host', 'TEXT']],
 }
 
 export function openDb(path) {
