@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { createApi } from './api.js'
 import { readDevice, readKey, readWorkspaces } from './config.js'
 import { createRestic, resticBin } from './restic.js'
-import { alive, sessionInfo, sessionOpened } from './session.js'
+import { alive, claudeAncestor, sessionInfo, sessionOpened } from './session.js'
 
 /** null when this PC is not paired. */
 export async function loadContext() {
@@ -51,11 +51,14 @@ export function spawnDetached(name, args = []) {
  * it is missing (the folder became a workspace mid-session, or it died), by the next prompt. In "copy" mode it only
  * waits: the server hands it nothing. A compact or a resume runs the hooks again with the same session id.
  */
-export function ensureListener(sessionId, entry) {
+export async function ensureListener(sessionId, entry, claude) {
   const open = sessionInfo(sessionId)
   if (open?.listener && alive(open.listener)) return
-  if (sessionOpened(sessionId, { localDir: entry.localDir, workspaceId: entry.id }))
-    spawnDetached('listen.js', [sessionId, String(process.ppid)])
+  if (!sessionOpened(sessionId, { localDir: entry.localDir, workspaceId: entry.id })) return
+  // The Claude process is looked up here, while the hook's parent chain is alive: on Windows the shell between Claude
+  // and the hook is gone by the time the listener runs, and a listener that cannot see Claude never knows it closed.
+  if (claude === undefined) claude = await claudeAncestor(process.ppid).catch(() => null)
+  spawnDetached('listen.js', [sessionId, String(process.ppid), claude ? String(claude) : ''])
 }
 
 export async function readStdin() {

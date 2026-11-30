@@ -7,6 +7,7 @@ import { writeTailCommand } from '../command.js'
 import { pointCommand, pointRule, writePointPermission } from '../permission.js'
 import { dropStalePairing } from '../pair.js'
 import { ensureListener, findWorkspace, hhmm, loadContext, readStdin, spawnDetached } from '../context.js'
+import { claudeAncestor } from '../session.js'
 import { folderKey } from '../config.js'
 import { addNotice, clearOnce, takeNotices } from '../notices.js'
 import { claudeProjectDir } from '../paths.js'
@@ -38,6 +39,8 @@ async function main() {
   const ctx = await loadContext()
   if (!ctx) return
   const claudeDir = claudeProjectDir(entry.localDir, { transcriptPath: input.transcript_path })
+  // Claude's own process, found alongside the network work (it takes a second on Windows), for the listener
+  const claudePid = claudeAncestor(process.ppid).catch(() => null)
   try {
     spawnDetached('drain.js')
     spawnDetached('run-purge.js')
@@ -57,7 +60,7 @@ async function main() {
       }
     }
     if (ws.maintenance) spawnDetached('run-maintenance.js', [entry.localDir])
-    ensureListener(input.session_id, { localDir: entry.localDir, id: ws.id })
+    await ensureListener(input.session_id, { localDir: entry.localDir, id: ws.id }, await claudePid)
   } catch (error) {
     if (error instanceof Unreachable) addNotice('tail: server unreachable, changes are queued', 'unreachable')
     else if (error instanceof ApiError && error.body?.code === 'account_deleted')

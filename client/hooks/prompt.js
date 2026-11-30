@@ -37,7 +37,7 @@ try {
     turnStarted(input.session_id) // a turn runs: remote commands that touch files wait for its end
     sessionTouched(input.session_id)
     const entry = sessionWorkspace(input, folderKey(input.cwd ?? process.cwd()))
-    if (entry && input.session_id) ensureListener(input.session_id, entry)
+    if (entry && input.session_id) await ensureListener(input.session_id, entry)
     // The first take on this PC: its chat only holds the command, it goes once Claude moves on to the real chats.
     if (!entry && args?.[0] === 'take' && args.includes('--id')) noteTakeChat(input.session_id, input.transcript_path)
     const notices = takeNotices()

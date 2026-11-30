@@ -4,6 +4,9 @@
 // was never used. Commands that touch files wait for every Claude turn on that folder to end (10 minutes at most).
 // It ends with its Claude process (or, when that cannot be found, after 2 hours without a hook), with the session,
 // when the device or the workspace is gone, and after 12 hours in any case.
+// When its Claude process is gone and the session never ended (closing VS Code kills Claude: no SessionEnd hook runs),
+// it does the session end's work: the last version is saved and the lock released, so another PC can go on at once
+// (before, the lock stayed until it lapsed, and the dashboard showed the PC as in use for up to two hours).
 
 import { execFile } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -14,8 +17,9 @@ import { openCommand } from '../shared/crypto.js'
 import { ApiError, Unreachable } from './api.js'
 import { configDir, writeAtomic } from './config.js'
 import { loadContext } from './context.js'
-import { log } from './push.js'
-import { alive, claudeAncestor, folderBusy, sessionIdleMs, sessionInfo, sessionOpened } from './session.js'
+import { claudeProjectDir } from './paths.js'
+import { drainQueue, enqueue, log } from './push.js'
+import { alive, claudeAncestor, folderBusy, sessionClosed, sessionIdleMs, sessionInfo, sessionOpened } from './session.js'
 
 const MAX_LIFE_MS = 12 * 3600_000
 const IDLE_WITHOUT_PID_MS = 2 * 3600_000
@@ -67,11 +71,21 @@ const runCli = (cwd, args) =>
     ),
   )
 
-async function main(sessionId, hookParent) {
+/** Claude closed without its session end: what the SessionEnd hook would have done (the last version, the release). */
+export async function endForClaude(sessionId, { enqueueJob = enqueue, drain = drainQueue } = {}) {
+  const session = sessionInfo(sessionId)
+  if (!session?.workspaceId || !session.localDir) return false
+  enqueueJob({ localDir: session.localDir, workspaceId: session.workspaceId, claudeDir: claudeProjectDir(session.localDir), release: true, session: sessionId, endedAt: Date.now() })
+  sessionClosed(sessionId)
+  await drain()
+  return true
+}
+
+async function main(sessionId, hookParent, claudeArg) {
   const started = Date.now()
   const ctx = await loadContext()
   if (!ctx) return
-  const claude = await claudeAncestor(Number(hookParent))
+  const claude = Number(claudeArg) || (await claudeAncestor(Number(hookParent)))
   sessionOpened(sessionId, { listener: process.pid, claude })
   const living = () => {
     const session = sessionInfo(sessionId)
@@ -79,12 +93,20 @@ async function main(sessionId, hookParent) {
     if (claude ? !alive(claude) : sessionIdleMs(sessionId) > IDLE_WITHOUT_PID_MS) return null
     return session
   }
+  // Claude's end is seen within two seconds, not at the end of a long poll (up to 50 s)
+  const claudeGone = claude
+    ? new Promise(resolve => { const t = setInterval(() => !alive(claude) && (clearInterval(t), resolve()), 2000) })
+    : new Promise(() => {})
   for (;;) {
     const session = living()
-    if (!session) return
+    if (!session) {
+      // gone with its Claude, the session still open: Claude was killed (an editor closing), not ended
+      if (claude && !alive(claude) && sessionInfo(sessionId)?.listener === process.pid) await endForClaude(sessionId)
+      return
+    }
     let commands
     try {
-      commands = await ctx.api.commands(session.workspaceId)
+      commands = await Promise.race([ctx.api.commands(session.workspaceId), claudeGone.then(() => [])])
     } catch (error) {
       // This device was removed, or the workspace deleted or gone: nothing to listen for any more.
       if (error instanceof ApiError && [401, 404, 410].includes(error.status)) return
@@ -113,7 +135,7 @@ async function main(sessionId, hookParent) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url))
   try {
-    await main(process.argv[2], process.argv[3])
+    await main(process.argv[2], process.argv[3], process.argv[4])
   } catch (error) {
     log(`listen: ${error.message}`)
   }

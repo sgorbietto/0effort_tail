@@ -58,6 +58,32 @@ test('end to end: the dashboard seals a restore, the listening PC runs it after 
   sessionClosed('s1')
 })
 
+test('Claude killed (an editor closing, no SessionEnd): its listener saves and releases the lock within seconds', async t => {
+  const s = await startServer(t, { withRestic: true })
+  const browser = await browserFor(s)
+  const a = await pairedDevice(t, s, browser, 'PC-A')
+  const files = workspaceFiles(t)
+  const env = { TAIL_CONFIG_DIR: a.configDir, TAIL_BIN_DIR: BIN }
+  await run('cli.js', { cwd: files.root, env, args: ['add', '--mode', 'full'] })
+  const [ws] = await a.api.workspaces()
+  a.use()
+  await a.api.lock(ws.id)
+  const { lockTaken } = await import('../../client/push.js')
+  lockTaken(ws.id, 's2')
+  sessionOpened('s2', { localDir: files.root, workspaceId: ws.id })
+  // a stand-in for Claude: any process; the listener is told its pid, as the session start does
+  const claude = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+  t.after(() => claude.kill())
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../../client/listen.js', import.meta.url)), 's2', '0', String(claude.pid)], { env: { ...process.env, ...env }, stdio: 'ignore' })
+  t.after(() => child.kill())
+  await new Promise(r => setTimeout(r, 1500))
+  assert.ok((await a.api.workspace(ws.id)).lock, 'held while Claude runs')
+  claude.kill('SIGKILL') // no hook runs
+  assert.ok(await waitFor(async () => (await a.api.workspace(ws.id)).lock === null, 30_000), 'released without a SessionEnd')
+  const { sessionInfo } = await import('../../client/session.js')
+  assert.equal(sessionInfo('s2'), null, 'and the session is closed')
+})
+
 test('a command that changes files waits for a turn in any Claude session open on that folder', async t => {
   const { tmp } = await import('../helpers/tmp.js')
   process.env.TAIL_CONFIG_DIR = tmp(t)

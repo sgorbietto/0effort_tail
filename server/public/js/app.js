@@ -358,6 +358,22 @@ async function route() {
     scrollTo(0, back)
   }
   document.title = state.settings.siteName
+  brandIcons()
+}
+
+// The tab and home-screen icons follow the site's logo; Tail's own (sized for each use) while the logo is Tail's.
+const DEFAULT_LOGO = '/img/tail.svg'
+const tailIcons = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')].map(l => [l, l.getAttribute('href'), l.getAttribute('type')])
+function brandIcons() {
+  const logo = state.settings.logo
+  for (const [link, href, type] of tailIcons) {
+    const own = logo && logo !== DEFAULT_LOGO
+    const want = own ? logo : href
+    if (link.getAttribute('href') === want) continue
+    link.setAttribute('href', want)
+    if (own) link.removeAttribute('type') // the uploaded logo may be PNG, SVG or WebP: the browser reads the file
+    else if (type) link.setAttribute('type', type)
+  }
 }
 
 document.addEventListener('click', event => {
