@@ -52,6 +52,20 @@ test('ssh with a new certificate, then the same one again; known_hosts holds the
   assert.equal(existsSync(sshDir('web1')), false)
 })
 
+test('a certificate kept from before the exec host existed: the server is asked, says no, the old way runs and is remembered', async t => {
+  const { device, ws } = await setup(t)
+  const calls = []
+  const run = args => (calls.push(args), { code: 0, stderr: '' })
+  await sshRun({ device, workspaceId: ws.id, server: 'web1', command: 'true', run, makeKey })
+  const state = join(sshDir('web1'), 'cert.json')
+  const { exec, ...old } = JSON.parse(readFileSync(state, 'utf8'))
+  assert.equal(exec, false, 'a new certificate says it')
+  writeFileSync(state, JSON.stringify(old)) // as written by a client before exec hosts
+  assert.deepEqual(await sshRun({ device, workspaceId: ws.id, server: 'web1', command: 'id', run, makeKey }), { code: 0 })
+  assert.equal(calls.length, 2, 'ssh ran from here, the old way')
+  assert.equal(JSON.parse(readFileSync(state, 'utf8')).exec, false, 'and the answer is kept')
+})
+
 test('refused: one new certificate, then the reason', async t => {
   const { device, ws, requests } = await setup(t)
   const run = () => ({ code: 255, stderr: 'deploy@127.0.0.1: Permission denied (publickey).\n' })
