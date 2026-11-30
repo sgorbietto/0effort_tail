@@ -1,8 +1,8 @@
 // /tail ssh <server> -- <command>: a throwaway key made here, a one-hour certificate from the Tail Server for it,
-// then plain ssh. Nothing lasting stays on this PC: the folder goes at session end and when the certificate expires.
+// then plain ssh. Nothing lasting stays on this PC: a certificate and its key go once their hour is over.
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import https from 'node:https'
 import { join } from 'node:path'
@@ -15,7 +15,33 @@ const POLL_MS = 2000
 const WAIT_MS = 100_000 // under the 2 minutes a Bash call of Claude gets by default
 
 export const sshDir = server => join(configDir(), 'ssh', server)
-export const dropSshKeys = () => rmSync(join(configDir(), 'ssh'), { recursive: true, force: true })
+/**
+ * At a session's end: what has expired goes. A certificate still in its hour stays for the next chats on this PC (a
+ * /clear or a new chat ends a session: dropping everything made each of them ask for a new approval), and so does a
+ * request still waiting to be approved. Nothing is kept past its time.
+ */
+export function dropSshKeys(now = Date.now()) {
+  const root = join(configDir(), 'ssh')
+  let servers = []
+  try {
+    servers = readdirSync(root)
+  } catch {
+    return
+  }
+  const until = file => {
+    try {
+      const data = JSON.parse(readFileSync(file, 'utf8'))
+      return data.valid_before ?? data.expires_at ?? 0
+    } catch {
+      return 0
+    }
+  }
+  for (const server of servers) {
+    const dir = join(root, server)
+    if (until(join(dir, 'cert.json')) > now || until(join(dir, 'pending.json')) > now) continue
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
 
 /** fetch over IPv4 only: the certificate is bound to the address the SSH connection will come from. */
 export function ipv4Fetch(url, { method = 'GET', headers = {}, body, signal } = {}) {

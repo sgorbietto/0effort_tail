@@ -21,7 +21,7 @@ try {
   // The turn is over: commands from the dashboard may touch files again. At session end the listener stops.
   if (input.hook_event_name === 'SessionEnd') {
     sessionClosed(input.session_id)
-    dropSshKeys() // the throwaway SSH keys and their certificates do not outlive the session
+    dropSshKeys() // the expired throwaway SSH keys go; one still in its hour serves the next chats here
   } else {
     turnEnded(input.session_id)
     sessionTouched(input.session_id)

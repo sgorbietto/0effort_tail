@@ -49,7 +49,9 @@ test('ssh with a new certificate, then the same one again; known_hosts holds the
   assert.equal(requests(), 1, 'the certificate is used again within its hour')
   assert.equal((await admin.get('/api/ssh')).body.servers[0].grants[0].lastResult, 'ok')
   dropSshKeys()
-  assert.equal(existsSync(sshDir('web1')), false)
+  assert.ok(existsSync(join(sshDir('web1'), 'key-cert.pub')), 'a session ending keeps a certificate still in its hour')
+  dropSshKeys(Date.now() + 2 * 3600_000)
+  assert.equal(existsSync(sshDir('web1')), false, 'once its hour is over, it goes')
 })
 
 test('a certificate kept from before the exec host existed: the server is asked, says no, the old way runs and is remembered', async t => {
