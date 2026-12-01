@@ -29,7 +29,7 @@ export const ALWAYS_EXCLUDED = [
   'desktop.ini', 'Thumbs.db', 'ehthumbs.db', '.DS_Store', '$RECYCLE.BIN/', 'System Volume Information/',
 ]
 /** The plugin version this client is, sent with every request so the dashboard can tell an outdated PC. */
-export const PLUGIN_VERSION = '1.0.2'
+export const PLUGIN_VERSION = '1.0.3'
 /** Excluded unless the workspace settings say otherwise. */
 export const DEFAULT_EXCLUDED = ['node_modules/', '.venv/', 'dist/', 'build/', '__pycache__/', '.cache/']
 
