@@ -60,7 +60,7 @@ function workspaces(list) {
     </tr>`)}</tbody></table></div>`
 }
 
-const UPDATE = 'npx -y github:sgorbietto/0effort_tail update'
+const UPDATE = 'npx -y --allow-git=all github:sgorbietto/0effort_tail update'
 const STALE_MS = 7 * 86400_000
 const older = (a, b) => {
   const [x, y] = [a, b].map(v => v.split('.').map(Number))

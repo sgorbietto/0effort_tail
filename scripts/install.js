@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// npx github:sgorbietto/0effort_tail pair <server> [code]   (a new PC)
-// npx github:sgorbietto/0effort_tail update                  (a PC already linked)
+// npx -y --allow-git=all github:sgorbietto/0effort_tail pair <server> [code]   (a new PC)
+// npx -y --allow-git=all github:sgorbietto/0effort_tail update                  (a PC already linked)
 // Installs what this PC is missing (the 0effort-tail plugin, ponytail, restic) and updates what is there, then
 // (pair) links it to the Tail Server. Everything is per OS user: their ~/.claude and ~/.config/0effort-tail.
 
@@ -21,7 +21,7 @@ const PLUGINS = [
   { id: '0effort-tail@0effort-tail', marketplace: '0effort-tail', source: () => (process.env.TAIL_MARKETPLACE ?? 'sgorbietto/0effort_tail').replace(/[/\\]+$/, '') },
   { id: 'ponytail@ponytail', marketplace: 'ponytail', source: () => 'dietrichgebert/ponytail', any: 'ponytail@' },
 ]
-const USAGE = 'usage: npx github:sgorbietto/0effort_tail pair <server> [code] | update'
+const USAGE = 'usage: npx -y --allow-git=all github:sgorbietto/0effort_tail pair <server> [code] | update'
 
 export class InstallError extends Error {}
 

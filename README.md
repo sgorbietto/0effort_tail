@@ -73,7 +73,7 @@ In the Tail Server, **Link a PC** shows one command with the server address and 
 terminal on the PC:
 
 ```sh
-npx github:sgorbietto/0effort_tail pair https://tail.example.com AB12CD
+npx -y --allow-git=all github:sgorbietto/0effort_tail pair https://tail.example.com AB12CD
 ```
 
 The command installs whatever is missing: the `0effort-tail` Claude Code plugin, ponytail and restic. Then it waits
@@ -275,7 +275,7 @@ Install it from the Extensions tab (search **0effort Tail**, publisher `sgorbiet
 
 New versions are published under [Releases](https://github.com/sgorbietto/0effort_tail/releases).
 
-- **A PC:** run `npx -y github:sgorbietto/0effort_tail update`, then open a new Claude session (or reload the editor
+- **A PC:** run `npx -y --allow-git=all github:sgorbietto/0effort_tail update`, then open a new Claude session (or reload the editor
   window). The dashboard's PC list shows each PC's plugin version and whether it is behind, with this command to
   copy. Running the command again also repairs an install whose plugin folder went missing.
 - **The server (Docker):** run `git pull && docker compose up -d --build`.
@@ -285,7 +285,7 @@ New versions are published under [Releases](https://github.com/sgorbietto/0effor
 
 | Symptom | Fix |
 |---|---|
-| `/tail` says the plugin is missing or broken | Run `npx -y github:sgorbietto/0effort_tail update`, then open a new Claude session |
+| `/tail` says the plugin is missing or broken | Run `npx -y --allow-git=all github:sgorbietto/0effort_tail update`, then open a new Claude session |
 | `node: command not found` from `/tail` or the hooks (macOS, Linux) | Claude Code was started before Node was installed: restart it. On Windows, running the installer again fixes it without a restart |
 | The PC does not appear updated in the dashboard | A PC updates the dashboard each time it talks to the server: run `/tail status` there. If that fails too, see the first two rows |
 | `in use on <PC>` | Another PC holds the lock: `/tail take` continues here |

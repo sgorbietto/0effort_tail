@@ -14,7 +14,7 @@ const fwd = path => path.split(String.fromCharCode(92)).join('/')
 
 export const commandFile = () => join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'commands', 'tail.md')
 export const launcherFile = () => join(configDir(), 'tail.mjs')
-export const REPAIR = 'npx -y github:sgorbietto/0effort_tail update'
+export const REPAIR = 'npx -y --allow-git=all github:sgorbietto/0effort_tail update'
 
 /** The launcher: the plugin Claude Code says is installed, else the one that wrote it, else how to repair. */
 const launcher = fallback => `// ${MARK}

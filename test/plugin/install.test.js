@@ -109,7 +109,7 @@ test('a failing step stops with its reason and nothing is paired', async t => {
 test('an old Node, a missing Claude or a wrong command each say what to do', async t => {
   await assert.rejects(run(t, fakeClaude(), { nodeVersion: '22.12.0' }).done, /Node 22\.12\.0 is too old/)
   await assert.rejects(run(t, fakeClaude({ fail: '--version' })).done, /install Claude Code first/)
-  await assert.rejects(run(t, fakeClaude(), { argv: ['status'] }).done, /usage: npx github:sgorbietto\/0effort_tail pair <server> \[code\] \| update/)
+  await assert.rejects(run(t, fakeClaude(), { argv: ['status'] }).done, /usage: npx -y --allow-git=all github:sgorbietto\/0effort_tail pair <server> \[code\] \| update/)
 })
 
 test('Claude Code inside editor extensions is found, the newest version of each', async t => {

@@ -53,7 +53,7 @@ test('with no plugin on disk the launcher says how to repair it', async t => {
   writeTailCommand('/gone/0.1.0')
   const r = await launch(t, ['--detach', 'list'])
   assert.notEqual(r.code, 0)
-  assert.match(r.out, /missing or broken.*npx -y github:sgorbietto\/0effort_tail update/)
+  assert.match(r.out, /missing or broken.*npx -y --allow-git=all github:sgorbietto\/0effort_tail update/)
 })
 
 test('a /tail of the user’s own is never touched', t => {

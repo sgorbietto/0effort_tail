@@ -77,7 +77,7 @@ async function showCommand(root, ctx) {
   // Counted from now on this device: the server's clock may differ from this one.
   const expires = Date.now() + PAIR_TTL_MS
   const server = ctx.settings.publicUrl || location.origin
-  const commands = [`npx github:sgorbietto/0effort_tail pair ${server} ${code}`, `/tail pair ${server} ${code}`]
+  const commands = [`npx -y --allow-git=all github:sgorbietto/0effort_tail pair ${server} ${code}`, `/tail pair ${server} ${code}`]
   const copy = async (text, button) => {
     try {
       await navigator.clipboard.writeText(text)
