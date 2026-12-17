@@ -7,8 +7,30 @@ import { join } from 'node:path'
 import { ALWAYS_EXCLUDED } from '../shared/protocol.js'
 import { slashes } from './paths.js'
 
-/** Patterns as restic takes them: "node_modules/" means the folder anywhere, restic writes it "node_modules". */
-export const resticPatterns = patterns => [...new Set(patterns.map(p => p.replace(/\/+$/, '')))]
+/** Re-includes git's own folder: a branch, tag or submodule may be named like an excluded folder ("build/x"). */
+const GIT_DIR = '!.git/**'
+
+/**
+ * Patterns as restic takes them: "node_modules/" means the folder anywhere, restic writes it "node_modules".
+ * restic lets the last matching pattern win, and never enters a folder it excluded: bare names ("build", "id_*")
+ * come first, then GIT_DIR, then paths (".git", "apps/x") and tail's temp files, which still apply inside .git.
+ */
+export function resticPatterns(patterns) {
+  const all = [...new Set(patterns.map(p => p.replace(/\/+$/, '')).filter(p => p !== GIT_DIR))]
+  const name = p => !p.includes('/') && !p.startsWith('!') && p.toLowerCase() !== '.git' && !INTERNAL_EXCLUDED.includes(p)
+  const names = all.filter(name)
+  return names.length ? [...names, GIT_DIR, ...all.filter(p => !name(p))] : all
+}
+
+/** True when `parts` (a pattern split on "/", "**" for any folders) match a run of `segments` from `i`. */
+function matchRun(parts, segments, i, p = 0) {
+  if (p === parts.length) return true
+  if (parts[p] === '**') {
+    for (let k = i; k <= segments.length; k++) if (matchRun(parts, segments, k, p + 1)) return true
+    return false
+  }
+  return i < segments.length && glob(parts[p], segments[i]) && matchRun(parts, segments, i + 1, p + 1)
+}
 
 function glob(pattern, text) {
   // * and ? only, the way the exclude lists use them.
@@ -32,16 +54,20 @@ function glob(pattern, text) {
   return p === pattern.length
 }
 
-/** True when a pattern matches a run of path segments anywhere ("node_modules", "docs/private"), as restic does. */
+/** True when a pattern matches a run of path segments anywhere ("node_modules", "docs/private"), as restic does; "!" re-includes. */
 export function isExcluded(relPath, patterns, { ignoreCase = process.platform === 'win32' } = {}) {
   const fold = ignoreCase ? s => s.toLowerCase() : s => s
   const segments = slashes(relPath).split('/').map(fold)
-  return resticPatterns(patterns).some(pattern => {
-    const parts = fold(pattern).split('/')
-    for (let start = 0; start + parts.length <= segments.length; start++)
-      if (parts.every((part, i) => glob(part, segments[start + i]))) return true
-    return false
-  })
+  const rules = resticPatterns(patterns).map(p => ({ keep: p.startsWith('!'), parts: fold(p.replace(/^!/, '')).split('/') }))
+  // restic decides folder by folder: the last pattern matching a folder wins, and it never goes inside an excluded one.
+  for (let end = 1; end <= segments.length; end++) {
+    const path = segments.slice(0, end)
+    let out = false
+    for (const { keep, parts } of rules)
+      for (let start = 0; start < path.length; start++) if (matchRun(parts, path, start)) { out = !keep; break }
+    if (out) return true
+  }
+  return false
 }
 
 export function isGit(root) {

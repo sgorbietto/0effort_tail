@@ -59,6 +59,35 @@ test('a newer version restores under other paths and never touches excluded loca
   assert.ok(existsSync(a.root))
 })
 
+test('a repo inside the workspace keeps branches and tags named like excluded folders (build/x, dist/v1)', async t => {
+  const { a, b, push, pullB } = await setup(t)
+  const repo = join(a.root, 'apps', 'proj')
+  mkdirSync(repo, { recursive: true })
+  const g = (dir, ...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).trim()
+  g(repo, 'init', '-q', '-b', 'main')
+  writeFileSync(join(repo, 'a.txt'), 'a')
+  g(repo, 'add', 'a.txt')
+  g(repo, 'commit', '-qm', 'x')
+  const head = g(repo, 'rev-parse', 'HEAD')
+  for (const ref of ['refs/heads/build/foundation', 'refs/heads/a/b', 'refs/heads/research/r', 'refs/remotes/origin/build/x', 'refs/tags/dist/v1'])
+    g(repo, 'update-ref', ref, head)
+  g(repo, 'checkout', '-q', 'build/foundation')
+  mkdirSync(join(a.root, 'build'))
+  writeFileSync(join(a.root, 'build', 'out.js'), 'artifact')
+  await push()
+  const cwd = process.cwd()
+  process.chdir(b.root)
+  try {
+    assert.equal(await pullB(), 'restored')
+  } finally {
+    process.chdir(cwd)
+  }
+  const there = join(b.root, 'apps', 'proj')
+  for (const ref of ['build/foundation', 'a/b', 'research/r', 'origin/build/x', 'dist/v1', 'main']) assert.equal(g(there, 'rev-parse', ref), head, ref)
+  assert.equal(g(there, 'symbolic-ref', 'HEAD'), 'refs/heads/build/foundation')
+  assert.ok(!existsSync(join(b.root, 'build')), 'a real build/ folder stays excluded')
+})
+
 test('a file deleted on one device disappears on the other', async t => {
   const { a, b, push, pullB } = await setup(t)
   writeFileSync(join(a.root, 'extra.md'), 'x')

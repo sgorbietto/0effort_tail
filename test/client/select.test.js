@@ -55,6 +55,15 @@ test('claude mode lists only CLAUDE.md and .claude/', async t => {
   assert.deepEqual(rel(root, sel.filesFrom), ['.claude/settings.json', 'CLAUDE.md'])
 })
 
+test("git's own folder is never cut by a folder name, but paths and excluded folders still apply", () => {
+  const p = [...DEFAULT_EXCLUDED, 'id_*', '*.tail-????????', 'apps/big/']
+  for (const kept of ['.git/refs/heads/build/foundation', 'x/.git/refs/remotes/origin/dist/a', '.git/refs/tags/build/v1', '.git/logs/refs/heads/build/f', '.git/refs/heads/id_x'])
+    assert.ok(!isExcluded(kept, p), kept)
+  for (const cut of ['build/out.js', 'node_modules/pkg/.git/refs/heads/main', 'apps/big/.git/HEAD', '.git/index.tail-abcdefgh'])
+    assert.ok(isExcluded(cut, p), cut)
+  assert.ok(isExcluded('.git/refs/heads/main', [...p, '.git']), 'excluding .git itself still works')
+})
+
 test('exclude patterns match any path segment', () => {
   const p = ['.env*', 'node_modules', 'id_*', '.ssh']
   assert.ok(isExcluded('.env', p))
